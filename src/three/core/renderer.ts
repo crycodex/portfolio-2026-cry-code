@@ -38,8 +38,11 @@ const getInstance = () => {
 const resize = () => {
   if (!instance) return;
   instance.setSize(threeSizes.width, threeSizes.height, false);
-  instance.setPixelRatio(threeSizes.pixelRatio);
+  instance.setPixelRatio(Math.min(threeSizes.pixelRatio, maxPixelRatio));
 };
+
+// The canvas is covered by the regular sections between "about" and "contact"
+const isAnySceneVisible = () => sceneWeights.hero > 0.001 || sceneWeights.about > 0.001 || sceneWeights.contact > 0.001;
 
 const tick = () => {
   const shouldBeVisible = !camera.instance.position.equals(emptyVector) && isActive;
@@ -49,7 +52,9 @@ const tick = () => {
     visible = shouldBeVisible;
   }
 
-  if (!instance || !shouldBeVisible) return;
+  if (!instance || !shouldBeVisible || !isAnySceneVisible()) return;
+
+  adaptQuality();
 
   if (sceneWeights.about > 0.001) {
     renderTarget.render();
@@ -58,6 +63,35 @@ const tick = () => {
   const color = sceneWeights.contact > 0.001 ? colors.bgSecondary : colors.bgPrimary;
   instance.setClearColor(color);
   instance.render(scene.instance, camera.instance);
+};
+
+// Lower the resolution step by step on devices that can't keep up
+const MIN_PIXEL_RATIO = 1;
+const SAMPLE_FRAMES = 90;
+const SLOW_FRAME = 1000 / 42;
+let maxPixelRatio = 2;
+let sampledFrames = 0;
+let sampledTime = 0;
+let lastFrame = 0;
+
+const adaptQuality = () => {
+  const now = performance.now();
+  const frame = now - lastFrame;
+  lastFrame = now;
+  if (frame > 200) return; // tab switch or resumed rendering
+
+  sampledFrames++;
+  sampledTime += frame;
+  if (sampledFrames < SAMPLE_FRAMES) return;
+
+  const average = sampledTime / sampledFrames;
+  sampledFrames = 0;
+  sampledTime = 0;
+
+  const current = Math.min(threeSizes.pixelRatio, maxPixelRatio);
+  if (average < SLOW_FRAME || current <= MIN_PIXEL_RATIO) return;
+  maxPixelRatio = Math.max(MIN_PIXEL_RATIO, current - 0.25);
+  resize();
 };
 
 const compile = async () => {

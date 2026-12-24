@@ -3,6 +3,7 @@ import Lenis from "lenis";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ref, onMounted, onUnmounted, watch } from "vue";
 import { isTransitioning } from "./useProjectTransition";
+import { prefersReducedMotion } from "../utils/motion";
 
 export const lenis = ref<Lenis | null>(null);
 export const projectLenis = ref<Lenis | null>(null);
@@ -32,6 +33,7 @@ export const useScroll = () => {
 
     lenis.value = new Lenis({
       lerp: 0.08,
+      smoothWheel: !prefersReducedMotion(),
     });
 
     lenis.value.on("scroll", handleScroll);

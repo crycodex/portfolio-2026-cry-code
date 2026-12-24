@@ -21,7 +21,7 @@ onUnmounted(() => {
   <div class="contact grid" ref="contactElement">
     <div class="contact-content">
       <div class="contact-photo">
-        <img class="contact-photo-image" src="/img/me/meoriginal.webp" alt="" />
+        <img class="contact-photo-image" src="/img/me/meoriginal.webp" alt="Cristhian Recalde" />
         <Social variant="background" />
       </div>
       <h2 class="contact-title" v-html="t('lets-work-together')"></h2>
@@ -40,7 +40,7 @@ onUnmounted(() => {
   overflow: hidden;
   min-height: calc(var(--lvh) * 100);
   padding: var(--space-outer);
-  padding-top: var(--space-lg);
+  padding-top: 64px; // clears the fixed header
 
   @include mixins.mq("md") {
     padding-top: var(--space-xxl);
@@ -48,10 +48,14 @@ onUnmounted(() => {
 
   &-photo {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: var(--space-md);
     margin-bottom: var(--space-sm);
+
+    @include mixins.mq("sm") {
+      flex-direction: column;
+      align-items: flex-start;
+    }
 
     &-image {
       width: 96px;

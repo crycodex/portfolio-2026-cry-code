@@ -23,6 +23,7 @@ const init = (_canvas: HTMLCanvasElement) => {
 };
 
 const destroy = () => {
+  raycast.destroy();
   threeSizes.destroy();
   renderTarget.destroy();
   renderer.destroy();

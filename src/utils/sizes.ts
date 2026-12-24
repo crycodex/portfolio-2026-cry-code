@@ -51,18 +51,18 @@ class Sizes extends EventEmitter<{
     // Observe the document element for size changes
     this.resizeObserver.observe(document.documentElement);
 
-    window.addEventListener("visibilitychange", this.visibilityChange.bind(this));
+    document.addEventListener("visibilitychange", this.visibilityChange);
     this.resize();
   }
 
-  visibilityChange() {
+  visibilityChange = () => {
     this.visible = document.visibilityState === "visible";
     if (this.visible) {
       this.emit("show");
     } else {
       this.emit("hide");
     }
-  }
+  };
 
   matchMedia(breakpoint: keyof typeof BREAKPOINTS) {
     const breakpointOrder: (keyof typeof BREAKPOINTS)[] = ["sm", "md", "lg", "xl"];
@@ -92,9 +92,9 @@ class Sizes extends EventEmitter<{
 
     this.breakpoint = getBreakpoint(this.width) as keyof typeof BREAKPOINTS;
 
-    this.emit("resize", { width: this.width, height: this.height, pixelRatio: this.pixelRatio });
-
     this.isLandscape = window.matchMedia("(orientation: landscape)").matches;
+
+    this.emit("resize", { width: this.width, height: this.height, pixelRatio: this.pixelRatio });
   }
 
   destroy() {
@@ -102,7 +102,7 @@ class Sizes extends EventEmitter<{
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
     }
-    window.removeEventListener("visibilitychange", this.visibilityChange.bind(this));
+    document.removeEventListener("visibilitychange", this.visibilityChange);
   }
 }
 

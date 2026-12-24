@@ -2,6 +2,8 @@ import gsap from "gsap";
 import { Ray, Vector2, Vector3 } from "three";
 import { camera } from "../core/camera";
 import { threeSizes } from "./sizes";
+import { sceneWeights } from "../../animations/scenes";
+import { homeOverlayVisible } from "../../composables/useRouteObserver";
 import { playSound } from "../../features/sounds/utils/sounds";
 
 import type { ClickableBox3 } from "../types";
@@ -22,7 +24,10 @@ const updatePointer = (clientX: number, clientY: number) => {
 };
 
 const performRaycast = () => {
-  if (!boxesToCheck.length) return;
+  hoveringBox = null;
+
+  // the clickable objects live in the room, which has to be on screen
+  if (!boxesToCheck.length || sceneWeights.hero < 0.5 || homeOverlayVisible.value) return;
 
   // Ensure camera's world matrix is current
   camera.instance.updateWorldMatrix(true, false);
@@ -33,8 +38,6 @@ const performRaycast = () => {
   // Get world-space ray direction from NDC
   ndcPointer.set(pointer.x, pointer.y, 0.5).unproject(camera.instance);
   ray.direction.copy(ndcPointer).sub(ray.origin).normalize();
-
-  hoveringBox = null;
 
   let closestBox: ClickableBox3 | null = null;
   let closestDistance = Infinity;
@@ -55,6 +58,7 @@ const performRaycast = () => {
 };
 
 const handleClick = (e: MouseEvent) => {
+  if (e.target instanceof Element && e.target.closest("a, button")) return;
   updatePointer(e.clientX, e.clientY);
   performRaycast();
   if (!hoveringBox || !hoveringBox.onClick) return;

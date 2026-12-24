@@ -6,15 +6,17 @@ import { scene } from "./scene";
 import { waypoints } from "../../animations/waypoints";
 import { sceneWeights, sceneWeightsInOut } from "../../animations/scenes";
 import { sizes } from "../../utils/sizes";
+import { damp } from "../../utils/math";
+import { prefersReducedMotion } from "../../utils/motion";
 
 const PARALLAX_INTENSITY = 1;
-const PARALLAX_SPEED = 0.6;
+const PARALLAX_SPEED = 0.06;
 const contactPosition = {
-  portrait: new Vector3(0, -8, 12),
+  portrait: new Vector3(0, -5.2, 20),
   landscape: new Vector3(0, -8.5, 9),
 };
 const contactFocus = {
-  portrait: new Vector3(0, -9.4, 0),
+  portrait: new Vector3(0, -6.8, 0),
   landscape: new Vector3(0, -10.5, 0),
 };
 
@@ -30,7 +32,7 @@ const init = () => {
   threeSizes.on("resize", resize);
   resize();
 
-  if (!isTouch()) {
+  if (!isTouch() && !prefersReducedMotion()) {
     window.addEventListener("mousemove", handleMouseMove);
   }
 
@@ -39,18 +41,16 @@ const init = () => {
 };
 
 const handleMouseMove = (event: MouseEvent) => {
+  // the canvas is measured asynchronously, the mouse can move before that
+  if (!threeSizes.width || !threeSizes.height) return;
   cursor.x = event.clientX / threeSizes.width - 0.5;
   cursor.y = event.clientY / threeSizes.height - 0.5;
 };
 
 const updateParallax = (object: Object3D) => {
   const delta = gsap.ticker.deltaRatio();
-  const parallaxX = cursor.x * PARALLAX_INTENSITY;
-  const parallaxY = -cursor.y * PARALLAX_INTENSITY;
-  const byX = (parallaxX - object.position.x) * PARALLAX_SPEED * 0.1 * delta;
-  const byY = (parallaxY - object.position.y) * PARALLAX_SPEED * 0.1 * delta;
-  if (byX < 0.05 && byX > -0.05) object.position.x += byX;
-  if (byY < 0.05 && byY > -0.05) object.position.y += byY;
+  object.position.x = damp(object.position.x, cursor.x * PARALLAX_INTENSITY, PARALLAX_SPEED, delta);
+  object.position.y = damp(object.position.y, -cursor.y * PARALLAX_INTENSITY, PARALLAX_SPEED, delta);
 };
 
 const calculateContactTransform = () => {
@@ -115,4 +115,4 @@ const destroy = () => {
   cursor.y = 0;
 };
 
-export const camera = { init, destroy, instance, parallaxGroup, updateParallax, project };
+export const camera = { cursor, init, destroy, instance, parallaxGroup, updateParallax, project };

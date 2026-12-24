@@ -63,9 +63,11 @@ const cvHref = computed(() => `/cv/${encodeURIComponent(cvFileName.value)}`);
     align-items: center;
     justify-content: center;
     height: 46%;
+    padding-inline: var(--space-outer);
 
     @include mixins.landscape {
       height: 100%;
+      padding-inline: 0;
 
       @include mixins.mq("md") {
         padding-bottom: 30%;
@@ -160,19 +162,32 @@ const cvHref = computed(() => `/cv/${encodeURIComponent(cvFileName.value)}`);
   &-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-sm);
+    gap: var(--space-xs);
+
+    // the three buttons share one row on phones
+    :deep(.button-wrapper) {
+      font-size: var(--font-size-xs);
+
+      @include mixins.mq("sm") {
+        font-size: var(--font-size-md);
+      }
+    }
+
+    @include mixins.mq("sm") {
+      gap: var(--space-sm);
+    }
+
     margin-top: var(--space-xs);
   }
 
   &-awards {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: var(--space-sm);
-    margin-top: var(--space-sm);
+    gap: var(--space-xs);
+    margin-top: var(--space-xs);
 
     @include mixins.mq("sm") {
-      flex-direction: row;
+      margin-top: var(--space-sm);
       flex-wrap: wrap;
       gap: var(--space-md);
     }

@@ -20,6 +20,7 @@ let objects: {
   blackboard: Mesh;
   carpet: Mesh;
   chair: Mesh;
+  frame: Mesh;
   mouse: Mesh;
   music: Mesh;
   penguin: Mesh;
@@ -52,6 +53,7 @@ const initObjects = () => {
     blackboard: resource.scene.children.find((child: Object3D) => child.name === "blackboard"),
     carpet: resource.scene.children.find((child: Object3D) => child.name === "carpet"),
     chair: resource.scene.children.find((child: Object3D) => child.name === "chair"),
+    frame: resource.scene.children.find((child: Object3D) => child.name === "frame"),
     mouse: resource.scene.children.find((child: Object3D) => child.name === "mouse"),
     music: resource.scene.children.find((child: Object3D) => child.name === "music"),
     plant: resource.scene.children.find((child: Object3D) => child.name === "plant"),

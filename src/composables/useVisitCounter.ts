@@ -1,6 +1,4 @@
 import { ref, onMounted } from "vue";
-import { doc, getDoc, increment, updateDoc } from "firebase/firestore";
-import { db } from "../firebase/client";
 
 const VISITS_DOC_PATH = ["visitas", "JkHSLw8wOc5J7QRrnKS3"] as const;
 
@@ -9,6 +7,11 @@ export const useVisitCounter = () => {
 
   onMounted(async () => {
     try {
+      // firebase is heavy and only needed here: keep it out of the main bundle
+      const [{ doc, getDoc, increment, updateDoc }, { db }] = await Promise.all([
+        import("firebase/firestore"),
+        import("../firebase/client"),
+      ]);
       const visitsRef = doc(db, ...VISITS_DOC_PATH);
       await updateDoc(visitsRef, { contador: increment(1) });
       const snapshot = await getDoc(visitsRef);

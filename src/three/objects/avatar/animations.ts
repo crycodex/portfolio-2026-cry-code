@@ -7,7 +7,7 @@ import { sceneWeights } from "../../../animations/scenes";
 import { face } from "./face";
 import { sleepingSprite } from "../contact/sleeping-sprite";
 import { playSound } from "../../../features/sounds/utils/sounds";
-import { isFeatureEnabled } from "../../../utils/features";
+import { headLook } from "./head-look";
 import { stopSnoreRepetition } from "../../../features/sounds/core/contact";
 
 import type { AnimationClip, Object3D } from "three";
@@ -16,7 +16,9 @@ let mixer: AnimationMixer;
 let activeAction: string | null = null;
 const actions = new Map<string, AnimationAction>();
 let isAwake = false;
-const wavingStrength = { value: isFeatureEnabled("introWave") ? 1 : 0 };
+const wavingStrength = { value: 0 };
+// owned by the wake up timeline while the contact scene is active
+const contactWeights = { sleeping: 1, "wake-up": 0, "contact-idle": 0 };
 export const introStandIntensity = { value: 0 };
 let hologramMixer: AnimationMixer;
 const hologramActions = new Map<string, AnimationAction>();
@@ -30,7 +32,7 @@ const init = () => {
 
   play("desktop-idle");
 
-  wave();
+  headLook.init([avatar.getMesh(), avatarHologram.getMesh()]);
 };
 
 const getActionFromMesh = (name: string) => {
@@ -140,7 +142,8 @@ const wave = () => {
   if (hologramWaveAction) hologramWaveAction.reset().play();
 
   tl.add(face.wave());
-  tl.fromTo(wavingStrength, { value: 1 }, { value: 0 }, Math.max(0, waveDuration - 0.2));
+  tl.to(wavingStrength, { value: 1, duration: 0.4, ease: "power2.inOut" }, 0);
+  tl.to(wavingStrength, { value: 0, duration: 0.5, ease: "power2.inOut" }, Math.max(0.4, waveDuration - 0.4));
 
   return tl;
 };
@@ -148,23 +151,18 @@ const wave = () => {
 const wakeUp = () => {
   if (isAwake) return;
   isAwake = true;
-  const sleepingAction = actions.get("sleeping");
   const wakeUpAction = actions.get("wake-up");
-  const contactIdleAction = actions.get("contact-idle");
-  if (!sleepingAction || !wakeUpAction || !contactIdleAction) return;
+  if (!wakeUpAction) return;
 
   stopSnoreRepetition();
   playSound("gasp");
 
   wakeUpAction.reset().play();
-  sleepingAction.crossFadeTo(wakeUpAction, 0.2);
+  const duration = wakeUpAction.getClip().duration;
 
-  const wakeUpDuration = wakeUpAction.getClip().duration;
-
-  setTimeout(() => {
-    contactIdleAction.reset().play();
-    wakeUpAction.crossFadeTo(contactIdleAction, 0.5);
-  }, wakeUpDuration * 1000);
+  const tl = gsap.timeline();
+  tl.to(contactWeights, { sleeping: 0, "wake-up": 1, duration: 0.2, ease: "none" }, 0);
+  tl.to(contactWeights, { "wake-up": 0, "contact-idle": 1, duration: 0.5, ease: "power1.inOut" }, duration);
 
   face.wakeUp();
   sleepingSprite.hide();
@@ -176,18 +174,10 @@ const updateContact = () => {
   setWeight("t-idle", 0);
   setWeight("wave", 0);
 
-  const sleeping = actions.get("sleeping");
-  const wakeUpAction = actions.get("wake-up");
-  const contactIdle = actions.get("contact-idle");
-
-  const totalWeight = (sleeping?.weight || 0) + (wakeUpAction?.weight || 0) + (contactIdle?.weight || 0);
-  if (totalWeight === 0) {
-    if (!isAwake) {
-      setWeight("sleeping", 1);
-    } else {
-      setWeight("contact-idle", 1);
-    }
-  }
+  // always set them: the intro leaves "contact-idle" at full weight, which kept the avatar from ever sleeping
+  setWeight("sleeping", contactWeights.sleeping);
+  setWeight("wake-up", contactWeights["wake-up"]);
+  setWeight("contact-idle", contactWeights["contact-idle"]);
 };
 
 const update = () => {
@@ -198,9 +188,12 @@ const update = () => {
     updateIntro();
   }
 
-  const delta = gsap.ticker.deltaRatio(60);
-  mixer.update(delta / 60);
-  hologramMixer.update(delta / 60);
+  const delta = gsap.ticker.deltaRatio(60) / 60;
+  headLook.restore();
+  mixer.update(delta);
+  // the hologram only shows up in the about section; keep its clips in sync with the avatar
+  hologramMixer.update(delta);
+  headLook.apply(isContact ? contactWeights["contact-idle"] : Math.min(1, sceneWeights.about * 1.5));
 };
 
 export const animations = { init, play, actions, update, wakeUp, getIsAwake: () => isAwake, wave };

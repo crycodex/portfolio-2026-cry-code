@@ -5,8 +5,9 @@ import fragmentShader from "../../shaders/sleeping-sprite/fragment.glsl";
 import vertexShader from "../../shaders/sleeping-sprite/vertex.glsl";
 import { contact } from ".";
 import { resources } from "../../../utils/resources";
+import { colors } from "../../common/colors";
 import { sceneWeights } from "../../../animations/scenes";
-import { lerp } from "../../../utils/math";
+import { damp } from "../../../utils/math";
 
 import type { BufferGeometry } from "three";
 
@@ -20,6 +21,7 @@ const PLANE_COUNT = 3;
 const uniforms = {
   uTime: { value: 0 },
   uOpacity: { value: 1 },
+  uColor: { value: colors.sleeping },
 };
 
 const init = () => {
@@ -92,7 +94,7 @@ const tick = () => {
   // --- lerp opacity toward target ---
   const delta = gsap.ticker.deltaRatio(60);
   const speed = 0.1; // adjust how fast opacity interpolates
-  uniforms.uOpacity.value = lerp(uniforms.uOpacity.value, opacityTarget, speed * delta);
+  uniforms.uOpacity.value = damp(uniforms.uOpacity.value, opacityTarget, speed, delta);
 
   // Hide mesh if opacity is almost zero
   if (uniforms.uOpacity.value < 0.01) mesh.visible = false;

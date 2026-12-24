@@ -1,15 +1,17 @@
 import { resources } from "../../../utils/resources";
-import { Mesh, Vector3, Euler, Group, ShaderMaterial, LinearSRGBColorSpace, MeshMatcapMaterial, SRGBColorSpace, MeshStandardMaterial, DoubleSide } from "three";
+import { Mesh, Vector3, Euler, Group, ShaderMaterial, LinearSRGBColorSpace, SRGBColorSpace, MeshStandardMaterial } from "three";
 import { scene } from "../../core/scene";
 import { animations } from "./animations";
 import { sceneWeights, sceneWeightsInOut } from "../../../animations/scenes";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { face } from "./face";
+import { createDissolveMatcap } from "./dissolve-matcap";
 import { leftDesktop as avatarLeftDesktop } from "./left-desktop";
 import matcapVertexShader from "../../shaders/avatar-matcap/vertex.glsl";
 import matcapFragmentShader from "../../shaders/avatar-matcap/fragment.glsl";
 import headVertexShader from "../../shaders/avatar-head/vertex.glsl";
 import headFragmentShader from "../../shaders/avatar-head/fragment.glsl";
+import { lerp } from "../../../utils/math";
 import gsap from "gsap";
 import { aboutProgress } from "../../../animations/transitions/about";
 //import { avatarHologram } from "./hologram";
@@ -20,6 +22,11 @@ let mesh: Mesh | null = null;
 let rightHandBone: Bone | null = null;
 
 const tIdleIntensity = { value: 0 };
+
+// walks in from here; blended apart from the waypoints, which belong to the scroll timelines
+const introWeight = { value: 0 };
+const introPosition = new Vector3(0, 0, 6);
+const INTRO_ROTATION_Y = -Math.PI / 2;
 
 const waypointsPosition = new Vector3();
 const waypointsRotation = new Euler();
@@ -78,16 +85,9 @@ const assignMatcap = (child: Mesh): boolean => {
     const matcapTex = resources.items["matcap-white"];
     matcapTex.colorSpace = LinearSRGBColorSpace;
     
-    child.material = new MeshMatcapMaterial({
-      matcap: matcapTex,
-      map: orig.map,
-      transparent: true,
-      opacity: 1,
-      side: DoubleSide
-    });
-    
-    child.userData.isNativeMatcap = true;
-    return true;
+    child.material = createDissolveMatcap({ map: orig.map, matcap: matcapTex, uniforms });
+    // it owns its matcap, no need to swap the shared uniform on every render
+    return false;
   }
 
   if (child.name === "black") {
@@ -132,16 +132,8 @@ const setupMesh = () => {
       const hasMatcap = assignMatcap(child);
       if (hasMatcap) {
         child.onBeforeRender = () => {
-          if (child.userData.isNativeMatcap) {
-            const mat = child.material as MeshMatcapMaterial;
-            // El shader original usa uProgress para disolver el avatar (va de 0 a 1). 
-            // Replicamos el fadeout invirtiendo el valor para opacity.
-            const progress = Math.max(0, Math.min(1, uniforms.uProgress.value));
-            mat.opacity = 1 - progress;
-          } else {
-            // @ts-ignore
-            child.material.uniforms.uMatcap.value = child.userData.matcap;
-          }
+          // @ts-ignore
+          child.material.uniforms.uMatcap.value = child.userData.matcap;
         };
       }
     }
@@ -156,7 +148,8 @@ const setupMesh = () => {
 
   transform.add(mesh);
 
-  rightHandBone = (mesh.getObjectByName("hand.R") || mesh.getObjectByName("bone-right-hand")) as Bone;
+  // GLTFLoader strips the dots from node names: "hand.R" becomes "handR"
+  rightHandBone = (mesh.getObjectByName("handR") ?? mesh.getObjectByName("bone-right-hand") ?? null) as Bone | null;
 
   scene.instance.add(transform);
 };
@@ -167,6 +160,7 @@ const tick = () => {
   const isContact = sceneWeights.contact > 0.001;
 
   if (isContact) {
+    if (mesh) mesh.visible = true;
     transform.position.copy(contactPosition);
     transform.rotation.copy(contactRotation);
     uniforms.uProgress.value = 0;
@@ -178,16 +172,18 @@ const tick = () => {
   transform.position.copy(waypointsPosition);
   transform.rotation.copy(waypointsRotation);
 
+  const intro = introWeight.value * (1 - sceneWeightsInOut.about.in);
+  if (intro > 0) {
+    transform.position.lerp(introPosition, intro);
+    transform.rotation.y = lerp(transform.rotation.y, INTRO_ROTATION_Y, intro);
+  }
+
   //uniforms.uProgress.value = sceneWeightsInOut.about.in * 1.1 - 0.1;
   uniforms.uProgress.value = aboutProgress.value * 1.1 - 0.1;
   uniforms.uAmbientStrength.value = sceneWeightsInOut.about.in;
 
-  if (!mesh) return;
-  if (uniforms.uProgress.value > 0.999 && sceneWeights.contact > 0.99) {
-    mesh.visible = false;
-  } else {
-    mesh.visible = true;
-  }
+  // fully dissolved into the hologram: skip drawing it
+  if (mesh) mesh.visible = uniforms.uProgress.value < 0.999;
 };
 
 const destroy = () => {
@@ -203,6 +199,7 @@ export const avatar = {
   getMesh: () => mesh,
   getRightHandBone: () => rightHandBone,
   tIdleIntensity,
+  introWeight,
   waypointsPosition,
   waypointsRotation,
   uniforms,

@@ -61,9 +61,7 @@ const setupGeometry = () => {
     }
   });
 
-  //geometry = mergeGeometries(geometries).toNonIndexed();
   geometry = mergeGeometries(geometries);
-  geometry.toNonIndexed();
 
   const vectors = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 

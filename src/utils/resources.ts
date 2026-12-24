@@ -1,10 +1,8 @@
-import { FontLoader } from "three/examples/jsm/loaders/FontLoader.js";
-import { SRGBColorSpace, TextureLoader } from "three";
+import { SRGBColorSpace, Texture, TextureLoader } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import EventEmitter from "./EventEmitter";
 import { sources } from "../sources";
 
-import type { Texture } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 const isProd = import.meta.env.PROD;
@@ -23,7 +21,6 @@ class Resources extends EventEmitter<{
   loaders: {
     gltfLoader: GLTFLoader;
     textureLoader: TextureLoader;
-    fontLoader: FontLoader;
   };
 
   constructor() {
@@ -32,7 +29,6 @@ class Resources extends EventEmitter<{
     this.loaders = {
       gltfLoader: new GLTFLoader(),
       textureLoader: new TextureLoader(),
-      fontLoader: new FontLoader(),
     };
   }
 
@@ -41,16 +37,30 @@ class Resources extends EventEmitter<{
 
     for (const source of sources) {
       if (source.type === "gltfModel") {
-        this.loaders.gltfLoader.load(source.path, (file) => {
-          this.sourceLoaded(source, file);
-        });
+        this.loaders.gltfLoader.load(
+          source.path,
+          (file) => this.sourceLoaded(source, file),
+          undefined,
+          () => this.sourceFailed(source),
+        );
       } else if (source.type === "texture") {
-        this.loaders.textureLoader.load(source.path, (file: Texture) => {
-          file.colorSpace = SRGBColorSpace;
-          this.sourceLoaded(source, file);
-        });
+        this.loaders.textureLoader.load(
+          source.path,
+          (file) => {
+            file.colorSpace = SRGBColorSpace;
+            this.sourceLoaded(source, file);
+          },
+          undefined,
+          () => this.sourceLoaded(source, new Texture()),
+        );
       }
     }
+  }
+
+  /** Without a model there is no 3D scene, but the rest of the page must not stay behind the preloader. */
+  sourceFailed(source: { name: string }) {
+    console.error(`[Resources] ${source.name} failed to load, the 3D scene is disabled`);
+    this.emit("progress", 1);
   }
 
   sourceLoaded(source: { name: string; type: string; path: string }, file: ResourceType) {

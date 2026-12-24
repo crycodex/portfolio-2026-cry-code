@@ -6,7 +6,7 @@ import vertexShader from "../../shaders/notes/vertex.glsl";
 import { room } from ".";
 import { resources } from "../../../utils/resources";
 import { sceneWeights } from "../../../animations/scenes";
-import { lerp } from "../../../utils/math";
+import { damp } from "../../../utils/math";
 import { soundsEnabled } from "../../../features/sounds/composables/useHowler";
 
 import type { BufferGeometry } from "three";
@@ -87,7 +87,7 @@ const tick = () => {
   const delta = gsap.ticker.deltaRatio(60);
   const opacityTarget = soundsEnabled.value ? 1 : 0;
   const speed = opacityTarget === 1 ? 0.02 : 0.1;
-  uniforms.uOpacity.value = lerp(uniforms.uOpacity.value, opacityTarget, speed * delta);
+  uniforms.uOpacity.value = damp(uniforms.uOpacity.value, opacityTarget, speed, delta);
 
   // Hide mesh if opacity is almost zero
   if (uniforms.uOpacity.value < 0.01) mesh.visible = false;

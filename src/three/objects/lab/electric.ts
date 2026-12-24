@@ -2,7 +2,7 @@ import { ShaderMaterial } from "three";
 import gsap from "gsap";
 import { velocity } from "../../../composables/useScroll";
 import { isTouch } from "../../../composables/useAgent";
-import { lerp } from "../../../utils/math";
+import { damp } from "../../../utils/math";
 import vertexShader from "../../shaders/lab-electric/vertex.glsl";
 import fragmentShader from "../../shaders/lab-electric/fragment.glsl";
 
@@ -66,8 +66,8 @@ const tick = () => {
   if (!material) return;
   material.uniforms.uTime!.value = gsap.ticker.time;
 
-  // Lerp touchVelocity towards target with delta 0.06
-  touchVelocity = lerp(touchVelocity, touchVelocityTarget, 0.06);
+  // Ease touchVelocity towards its target
+  touchVelocity = damp(touchVelocity, touchVelocityTarget, 0.06, gsap.ticker.deltaRatio(60));
 
   // Use touch velocity fallback if main velocity is 0 (e.g., on touch devices)
   const currentVelocity = velocity.value > 0 ? velocity.value : touchVelocity;

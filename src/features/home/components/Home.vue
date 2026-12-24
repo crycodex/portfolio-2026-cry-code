@@ -19,7 +19,7 @@ import ScrollIcon from "../../../components/ScrollIcon.vue";
 import { raycast } from "../../../three/utils/raycast";
 import gsap from "gsap";
 import { useAgent } from "../../../composables/useAgent";
-import { projectId, projectVisible } from "../../../composables/useRouteObserver";
+import { homeOverlayVisible, projectId, projectVisible } from "../../../composables/useRouteObserver";
 import { isTransitioning } from "../../../composables/useProjectTransition";
 import { renderer } from "../../../three/core/renderer";
 
@@ -114,8 +114,8 @@ const handleProjectsLoaded = () => {
 
 watchEffect((onInvalidate) => {
   if (
-    projectsLoaded &&
-    threeInitialized &&
+    projectsLoaded.value &&
+    threeInitialized.value &&
     //(projectId.value === null || isTransitioning.value) &&
     !preloaderVisible.value
   ) {
@@ -128,7 +128,7 @@ watchEffect((onInvalidate) => {
 });
 
 watch(
-  projectVisible,
+  homeOverlayVisible,
   (newVal) => {
     renderer.setIsActive(!newVal);
   },
