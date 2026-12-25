@@ -8,6 +8,7 @@ import { face } from "./face";
 import { sleepingSprite } from "../contact/sleeping-sprite";
 import { playSound } from "../../../features/sounds/utils/sounds";
 import { headLook } from "./head-look";
+import { smoothstep } from "../../../utils/math";
 import { stopSnoreRepetition } from "../../../features/sounds/core/contact";
 
 import type { AnimationClip, Object3D } from "three";
@@ -16,6 +17,9 @@ let mixer: AnimationMixer;
 let activeAction: string | null = null;
 const actions = new Map<string, AnimationAction>();
 let isAwake = false;
+// the model swaps its hands depending on this, see scripts/build-avatar.mjs
+let handsOnHips = true;
+const HANDS_LEAVE_HIPS = 0.1;
 const wavingStrength = { value: 0 };
 // owned by the wake up timeline while the contact scene is active
 const contactWeights = { sleeping: 1, "wake-up": 0, "contact-idle": 0 };
@@ -75,6 +79,7 @@ const setupActions = () => {
   setupAction("wake-up", "wake-up", LoopOnce, true);
   setupAction("contact-idle", "contact-idle", LoopPingPong, false, true);
   setupAction("wave", "wave", LoopOnce, true);
+  setupAction("sit", "sit", LoopOnce, true, true);
 };
 
 const setupHologramActions = () => {
@@ -83,6 +88,7 @@ const setupHologramActions = () => {
   setupHologramAction("left-desktop", "left-desktop", LoopOnce, true);
   setupHologramAction("contact-idle", "contact-idle", LoopPingPong, false, true);
   setupHologramAction("wave", "wave", LoopOnce, true);
+  setupHologramAction("sit", "sit", LoopOnce, true, true);
 };
 
 const play = (name: string, transition: number = 0.5) => {
@@ -119,16 +125,32 @@ const setWeight = (key: string, weight: number) => {
   if (hologramAction) hologramAction.weight = weight;
 };
 
+const setProgress = (key: string, progress: number) => {
+  for (const action of [actions.get(key), hologramActions.get(key)]) {
+    if (!action) continue;
+    action.paused = true;
+    action.time = action.getClip().duration * progress;
+  }
+};
+
 const updateIntro = () => {
-  const tIdle = Math.max(avatar.tIdleIntensity.value, introStandIntensity.value);
-  const sit = (1 - tIdle) * (1 - wavingStrength.value);
-  setWeight("desktop-idle", sit);
-  setWeight("left-desktop", sit);
+  // Sitting down (intro) and standing up (scroll) scrub the same clip: mixing the two poses instead
+  // drags the legs through the chair
+  const standUp = avatar.tIdleIntensity.value;
+  const progress = Math.min(1 - introStandIntensity.value, 1 - Math.min(1, standUp / 0.8));
+  setProgress("sit", progress);
+  handsOnHips = progress < HANDS_LEAVE_HIPS;
+
+  const standing = smoothstep(0.55, 1, standUp);
+  const seated = (1 - standing) * smoothstep(0.92, 1, progress);
+  setWeight("sit", 1 - standing - seated);
+  setWeight("desktop-idle", seated * (1 - wavingStrength.value));
+  setWeight("left-desktop", seated * (1 - wavingStrength.value));
   setWeight("t-idle", 0);
-  setWeight("contact-idle", tIdle);
+  setWeight("contact-idle", standing);
   setWeight("sleeping", 0);
   setWeight("wake-up", 0);
-  setWeight("wave", wavingStrength.value * (1 - tIdle));
+  setWeight("wave", seated * wavingStrength.value);
 };
 
 const wave = () => {
@@ -169,10 +191,12 @@ const wakeUp = () => {
 };
 
 const updateContact = () => {
+  handsOnHips = true;
   setWeight("desktop-idle", 0);
   setWeight("left-desktop", 0);
   setWeight("t-idle", 0);
   setWeight("wave", 0);
+  setWeight("sit", 0);
 
   // always set them: the intro leaves "contact-idle" at full weight, which kept the avatar from ever sleeping
   setWeight("sleeping", contactWeights.sleeping);
@@ -196,4 +220,4 @@ const update = () => {
   headLook.apply(isContact ? contactWeights["contact-idle"] : Math.min(1, sceneWeights.about * 1.5));
 };
 
-export const animations = { init, play, actions, update, wakeUp, getIsAwake: () => isAwake, wave };
+export const animations = { init, play, actions, update, wakeUp, getIsAwake: () => isAwake, getHandsOnHips: () => handsOnHips, wave };

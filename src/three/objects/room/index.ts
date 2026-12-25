@@ -2,7 +2,7 @@ import { resources } from "../../../utils/resources";
 import { scene } from "../../core/scene";
 import { Euler, Group, Mesh } from "three";
 import { getRoomMaterial } from "../../common/materials";
-import { sceneWeights } from "../../../animations/scenes";
+import { sceneWeights, sceneWeightsInOut } from "../../../animations/scenes";
 import gsap from "gsap";
 import { shadow } from "./shadow";
 import { desktops } from "./desktops";
@@ -15,6 +15,10 @@ import type { Object3D } from "three";
 
 const group = new Group();
 const chairScrollRotation = new Euler();
+// distance the chair is pulled out from the desk, the avatar follows it
+const chairSlide = { value: 0 };
+const getChairSlide = () => chairSlide.value * (1 - sceneWeightsInOut.about.in);
+let chairX = 0;
 
 let objects: {
   blackboard: Mesh;
@@ -64,6 +68,8 @@ const initObjects = () => {
     "penguin-wing-right": penguin.children.find((child: Object3D) => child.name === "penguin-wing-right"),
   };
 
+  chairX = objects.chair.position.x;
+
   Object.values(objects).forEach((object) => {
     if (!object) return;
     const mat = getRoomMaterial();
@@ -90,6 +96,7 @@ const tick = () => {
 
   if (objects?.chair) {
     objects.chair.rotation.copy(chairScrollRotation);
+    objects.chair.position.x = chairX + getChairSlide();
   }
 
   penguin.tick();
@@ -107,4 +114,4 @@ const destroy = () => {
   music.destroy();
 };
 
-export const room = { init, destroy, group, chairScrollRotation };
+export const room = { init, destroy, group, chairScrollRotation, chairSlide, getChairSlide };

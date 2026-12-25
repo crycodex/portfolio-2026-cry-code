@@ -11,22 +11,21 @@ import matcapVertexShader from "../../shaders/avatar-matcap/vertex.glsl";
 import matcapFragmentShader from "../../shaders/avatar-matcap/fragment.glsl";
 import headVertexShader from "../../shaders/avatar-head/vertex.glsl";
 import headFragmentShader from "../../shaders/avatar-head/fragment.glsl";
-import { lerp } from "../../../utils/math";
+import { room } from "../room";
 import gsap from "gsap";
 import { aboutProgress } from "../../../animations/transitions/about";
 //import { avatarHologram } from "./hologram";
 
-import type { Material, Bone, Texture } from "three";
+import type { Material, Bone, Object3D, Texture } from "three";
 
 let mesh: Mesh | null = null;
 let rightHandBone: Bone | null = null;
+let standingParts: Object3D[] = [];
+let seatedPart: Object3D | null = null;
 
 const tIdleIntensity = { value: 0 };
 
-// walks in from here; blended apart from the waypoints, which belong to the scroll timelines
-const introWeight = { value: 0 };
-const introPosition = new Vector3(0, 0, 6);
-const INTRO_ROTATION_Y = -Math.PI / 2;
+const slide = new Vector3();
 
 const waypointsPosition = new Vector3();
 const waypointsRotation = new Euler();
@@ -144,6 +143,9 @@ const setupMesh = () => {
     mesh.remove(brain);
   }
 
+  standingParts = mesh.children.filter((child) => child.name.endsWith("-standing"));
+  seatedPart = mesh.getObjectByName("seated") ?? null;
+
   mesh.rotation.z = 0;
 
   transform.add(mesh);
@@ -154,8 +156,15 @@ const setupMesh = () => {
   scene.instance.add(transform);
 };
 
+const updateHands = () => {
+  const handsOnHips = animations.getHandsOnHips();
+  for (const part of standingParts) part.visible = handsOnHips;
+  if (seatedPart) seatedPart.visible = !handsOnHips;
+};
+
 const tick = () => {
   animations.update();
+  updateHands();
 
   const isContact = sceneWeights.contact > 0.001;
 
@@ -172,11 +181,8 @@ const tick = () => {
   transform.position.copy(waypointsPosition);
   transform.rotation.copy(waypointsRotation);
 
-  const intro = introWeight.value * (1 - sceneWeightsInOut.about.in);
-  if (intro > 0) {
-    transform.position.lerp(introPosition, intro);
-    transform.rotation.y = lerp(transform.rotation.y, INTRO_ROTATION_Y, intro);
-  }
+  // sits down away from the desk and rolls in together with the chair (the desk is at local -Z)
+  transform.position.add(slide.set(0, 0, room.getChairSlide()).applyEuler(waypointsRotation));
 
   //uniforms.uProgress.value = sceneWeightsInOut.about.in * 1.1 - 0.1;
   uniforms.uProgress.value = aboutProgress.value * 1.1 - 0.1;
@@ -199,7 +205,6 @@ export const avatar = {
   getMesh: () => mesh,
   getRightHandBone: () => rightHandBone,
   tIdleIntensity,
-  introWeight,
   waypointsPosition,
   waypointsRotation,
   uniforms,

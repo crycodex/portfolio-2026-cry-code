@@ -13,6 +13,11 @@ export const damp = (a: number, b: number, speed: number, deltaRatio: number) =>
   return lerp(a, b, 1 - Math.pow(1 - speed, deltaRatio));
 };
 
+export const smoothstep = (min: number, max: number, value: number) => {
+  const t = clamp((value - min) / (max - min), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
 export const clamp = (value: number, min: number, max: number) => {
   return Math.max(min, Math.min(value, max));
 };

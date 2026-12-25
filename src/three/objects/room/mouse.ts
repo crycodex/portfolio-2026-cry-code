@@ -7,19 +7,20 @@ import { isFeatureEnabled } from "../../../utils/features";
 
 import type { Mesh } from "three";
 
-const Y_BOUND = 1.8;
+const Y_BOUND = 1.95;
+const WRIST_TO_MOUSE = 0.28;
 const enabled = {
   value: !isFeatureEnabled("introWave"),
 };
 
 const BOUNDS = {
   x: {
-    max: -0.7,
-    min: -0.9,
+    max: -0.3,
+    min: -0.75,
   },
   z: {
-    max: -0.28,
-    min: -0.6,
+    max: -0.3,
+    min: -0.8,
   },
 } as const;
 
@@ -52,7 +53,7 @@ const tick = () => {
   mesh.position.copy(currentPos);
 
   mesh.position.y = initialPos.y;
-  mesh.position.z -= 0.15;
+  mesh.position.x -= WRIST_TO_MOUSE;
 };
 
 const destroy = () => {
